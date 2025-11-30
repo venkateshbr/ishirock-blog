@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, switchMap, map, of, from } from 'rxjs';
+import { Observable, switchMap, map, of, from, catchError } from 'rxjs';
 
 export interface Post {
   id: number;
@@ -68,12 +68,26 @@ export class ApiService {
 
   // Fetch API Key from backend or local config
   private getApiKey(): Observable<string> {
-    if (environment.useLocalApiKey && environment.openRouterApiKey) {
-      return of(environment.openRouterApiKey);
-    }
-    // For Supabase, we might store this in a secure table or Edge Function.
-    // For now, we'll assume local config is the primary way for MVP or fallback to empty.
-    return of('');
+    // Try fetching from Supabase config table first
+    return from(this.supabase.from('config').select('value').eq('key', 'openRouterApiKey').single()).pipe(
+      map((response: any) => {
+        if (response.data && response.data.value) {
+          return response.data.value;
+        }
+        // Fallback to local config if not found in DB (or if DB call fails/returns empty)
+        if (environment.useLocalApiKey && environment.openRouterApiKey) {
+          return environment.openRouterApiKey;
+        }
+        return '';
+      }),
+      // Catch error (e.g. table doesn't exist yet or network error) and fallback
+      catchError(() => {
+        if (environment.useLocalApiKey && environment.openRouterApiKey) {
+          return of(environment.openRouterApiKey);
+        }
+        return of('');
+      })
+    );
   }
 
   summarize(articles: any[], model: string): Observable<{ title: string, content: string }> {

@@ -26,3 +26,15 @@ create policy "Allow public insert access" on public.posts for insert with check
 create policy "Allow public read access" on public.feeds for select using (true);
 create policy "Allow public insert access" on public.feeds for insert with check (true);
 create policy "Allow public delete access" on public.feeds for delete using (true);
+
+-- Create config table
+create table public.config (
+  key text primary key,
+  value text not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+alter table public.config enable row level security;
+create policy "Allow public read access" on public.config for select using (true);
+-- Ideally, write access should be restricted, but for MVP/setup:
+create policy "Allow public insert access" on public.config for insert with check (true);
